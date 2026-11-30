@@ -1,356 +1,213 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/carrier_logo.dart';
-import '../../core/widgets/custom_bottom_nav.dart';
 import '../../models/parcel.dart';
-import '../profile/profile_screen.dart';
+import '../../state/parcel_model.dart';
+import '../../state/profile_model.dart';
 import 'add_parcel_sheet.dart';
 import 'parcel_details_screen.dart';
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
-
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  int _selectedFilter = 0;
-  int _currentNavIndex = 0;
-
-  final List<Parcel> parcels = const [
-    Parcel(
-      title: 'Нові кросівки Nike',
-      trackingNumber: '20450098342751',
-      carrier: 'Нова Пошта',
-      statusText: 'Готово до видачі',
-      statusBg: AppColors.primaryLime,
-      statusTextColor: Colors.black,
-      dateText: 'Прибуло сьогодні',
-      logoCode: 'NP',
-    ),
-    Parcel(
-      title: 'Подарунок для мами',
-      trackingNumber: '0503049182741',
-      carrier: 'Укрпошта',
-      statusText: 'В дорозі',
-      statusBg: Color(0xFFFFF3CD),
-      statusTextColor: Color(0xFF856404),
-      dateText: 'Очікується 18 Жовт.',
-      logoCode: 'UP',
-    ),
-    Parcel(
-      title: 'Чохол для телефону',
-      trackingNumber: 'MD78049175320',
-      carrier: 'Meest Пошта',
-      statusText: 'Доставлено',
-      statusBg: Color(0xFFD4EDDA),
-      statusTextColor: Color(0xFF155724),
-      dateText: 'Отримано 12 Жовт.',
-      logoCode: 'MEEST',
-    ),
-  ];
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key, this.onProfile});
+  final VoidCallback? onProfile;
 
   @override
   Widget build(BuildContext context) {
-    final isKeyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
-
+    final model = context.watch<ParcelModel>();
+    final profile = context.watch<ProfileModel>();
+    final items = model.visible;
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            ListView(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                16,
-                20,
-                isKeyboardVisible ? 20 : 100,
-              ),
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      appBar: AppBar(
+        title: const Text('Мої відправлення'),
+        actions: [
+          IconButton(
+            tooltip: 'Профіль',
+            onPressed: onProfile,
+            icon: CircleAvatar(child: Text(profile.initials)),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: model.load,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                child: Column(
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryLime,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.inventory_2_outlined,
-                            color: Colors.white,
-                            size: 22,
-                          ),
+                    TextFormField(
+                      initialValue: model.query,
+                      onChanged: model.setQuery,
+                      decoration: const InputDecoration(
+                        hintText: 'Назва або трек-номер',
+                        prefixIcon: Icon(Icons.search),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _filter(model, null, 'Усі'),
+                          _filter(model, ParcelStatus.inTransit, 'В дорозі'),
+                          _filter(model, ParcelStatus.arrived, 'Прибули'),
+                          _filter(model, ParcelStatus.delivered, 'Архів'),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<ParcelSort>(
+                      initialValue: model.sort,
+                      decoration: const InputDecoration(
+                        labelText: 'Сортування',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: ParcelSort.newest,
+                          child: Text('Спочатку нові'),
                         ),
-                        const SizedBox(width: 12),
-                        const Text(
-                          'Мої відправлення',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        DropdownMenuItem(
+                          value: ParcelSort.oldest,
+                          child: Text('Спочатку давні'),
+                        ),
+                        DropdownMenuItem(
+                          value: ParcelSort.title,
+                          child: Text('За назвою'),
                         ),
                       ],
-                    ),
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const ProfileScreen(),
-                          ),
-                        );
+                      onChanged: (value) {
+                        if (value != null) model.setSort(value);
                       },
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: const BoxDecoration(
-                          color: AppColors.inputBg,
-                          shape: BoxShape.circle,
-                        ),
-                        alignment: Alignment.center,
-                        child: const Text(
-                          'БФ',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
                     ),
+                    if (model.isBusy)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: LinearProgressIndicator(),
+                      ),
+                    if (model.error != null)
+                      TextButton(
+                        onPressed: model.load,
+                        child: Text('${model.error} Повторити'),
+                      ),
                   ],
                 ),
-                const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: AppColors.inputBg,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const TextField(
-                    decoration: InputDecoration(
-                      icon: Icon(Icons.search, color: AppColors.textMuted),
-                      hintText: 'Пошук за назвою або трек-номером...',
-                      hintStyle: TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 14,
-                      ),
-                      border: InputBorder.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildFilterChip(0, 'Усі', '4'),
-                      _buildFilterChip(1, 'В дорозі', '2'),
-                      _buildFilterChip(2, 'Прибули', '1'),
-                      _buildFilterChip(3, 'Архів', '1'),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                ...parcels.map((p) => _buildParcelCard(p)).toList(),
-              ],
-            ),
-            if (!isKeyboardVisible)
-              Positioned(
-                bottom: 96,
-                right: 20,
-                child: FloatingActionButton(
-                  shape: const CircleBorder(),
-                  backgroundColor: AppColors.primaryLime,
-                  elevation: 4,
-                  onPressed: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (_) => const AddParcelSheet(),
-                    );
-                  },
-                  child: const Icon(Icons.add, color: Colors.black, size: 28),
-                ),
               ),
-            if (!isKeyboardVisible)
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: CustomBottomNav(
-                  currentIndex: _currentNavIndex,
-                  onTap: (i) {
-                    if (i == 2) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const ProfileScreen(),
-                        ),
-                      );
-                    } else {
-                      setState(() => _currentNavIndex = i);
-                    }
-                  },
+            ),
+            if (items.isEmpty && !model.isBusy)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Text(
+                    model.items.isEmpty
+                        ? 'Додайте своє перше відправлення'
+                        : 'За цим запитом відправлень немає',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
+                sliver: SliverList.builder(
+                  itemCount: items.length,
+                  itemBuilder: (context, index) =>
+                      _ParcelCard(parcel: items[index]),
                 ),
               ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildFilterChip(int index, String title, String count) {
-    final bool isSelected = _selectedFilter == index;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedFilter = index),
-      child: Container(
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryLime : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: isSelected ? null : Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: Colors.black,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? Colors.white.withOpacity(0.4)
-                    : AppColors.inputBg,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                count,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Додати відправлення',
+        backgroundColor: AppColors.primaryLime,
+        foregroundColor: Colors.black,
+        onPressed: () => showParcelForm(context),
+        child: const Icon(Icons.add),
       ),
     );
   }
 
-  Widget _buildParcelCard(Parcel p) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => ParcelDetailsScreen(parcel: p)),
-        );
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
+  Widget _filter(ParcelModel model, ParcelStatus? status, String label) =>
+      Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+          label: Text('$label (${model.count(status)})'),
+          selected: model.filter == status,
+          onSelected: (_) => model.setFilter(status),
+        ),
+      );
+}
+
+class _ParcelCard extends StatelessWidget {
+  const _ParcelCard({required this.parcel});
+  final Parcel parcel;
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: 14),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: '/parcel'),
+          builder: (_) => ParcelDetailsScreen(parcelId: parcel.id),
+        ),
+      ),
+      child: Padding(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.02),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
         child: Column(
           children: [
             Row(
               children: [
-                _buildCarrierLogo(p.logoCode),
+                CarrierLogo(code: parcel.carrier.logoCode),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        p.title,
+                        parcel.title,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 4),
+                      Text(parcel.trackingNumber),
                       Text(
-                        p.trackingNumber,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textMuted,
-                        ),
+                        parcel.carrier.label,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: AppColors.textMuted),
+                const Icon(Icons.chevron_right),
               ],
             ),
-            const Divider(height: 24, thickness: 0.8),
+            const Divider(height: 24),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.statusBg,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                Expanded(
                   child: Text(
-                    p.statusText,
+                    parcel.status.label,
                     style: TextStyle(
-                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.primary,
                       fontWeight: FontWeight.bold,
-                      color: p.statusTextColor,
                     ),
                   ),
                 ),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.calendar_today_outlined,
-                      size: 14,
-                      color: AppColors.textMuted,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      p.dateText,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
+                const Icon(Icons.calendar_today_outlined, size: 14),
+                const SizedBox(width: 6),
+                Text(parcel.dateText),
               ],
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildCarrierLogo(String code) {
-    return CarrierLogo(code: code);
-  }
+    ),
+  );
 }

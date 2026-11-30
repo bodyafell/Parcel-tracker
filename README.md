@@ -1,17 +1,151 @@
-# flutter_application_1
+# ДеПосилка
 
-A new Flutter project.
+## Firebase
 
-## Getting Started
+Основна платформа застосунку — Android. Firebase-проєкт: `deposylka`.
+Реалізовано вхід через email/password. Перед перевіркою реєстрації та входу
+увімкніть цей провайдер у Firebase Console: **Authentication → Sign-in method
+→ Email/Password**.
 
-This project is a starting point for a Flutter application.
+`lib/repositores/auth_repository.dart` містить методи Firebase Auth. Форми входу
+й реєстрації перевіряють введені дані перед викликом репозиторію; профіль
+підтримує зміну пароля та вибір готового HTTPS-зображення. Analytics фіксує
+перегляди екранів і події автентифікації.
 
-A few resources to get you started if this is your first Flutter project:
+Приклад виклику репозиторію з екрана входу:
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```dart
+await context.read<AuthModel>().signIn(
+  emailController.text,
+  passwordController.text,
+);
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Форма реєстрації з валідацією міститься в
+`lib/screens/auth/register_screen.dart`.
+
+Crashlytics збирає помилки Flutter і платформи на Android. Щоб створити тестову
+помилку, запустіть Android-застосунок у debug-режимі, увійдіть та відкрийте
+профіль. Натисніть **Згенерувати тестовий збій** і підтвердьте дію. Після цього
+перезапустіть застосунок онлайн; звіт може з’явитися в **Crashlytics → Issues**
+за кілька хвилин.
+
+Для звіту зробіть знімки сторінок проєкту **Analytics** і
+**Crashlytics → Issues** після надходження подій та тестового збою. Також
+додайте знімок **Authentication → Sign-in method** із ввімкненим
+Email/Password. Це живі сторінки Firebase Console — скриншоти потрібно зробити
+у консолі власника проєкту.
+
+## Лабораторна робота №5
+
+Застосунок використовує **Provider + ChangeNotifier**. Репозиторії відповідають
+за доступ до даних, моделі стану — за асинхронні операції, завантаження й помилки,
+віджети — за форми та відображення результатів. `setState` залишено для локального
+стану: вибраної вкладки, видимості пароля та полів незбереженої форми.
+
+### Структура
+
+```text
+lib/
+  core/                 # тема, кольори, спільні віджети
+  models/               # Parcel, Carrier, ParcelStatus, Branch
+  repositores/          # AuthRepository, ParcelRepository, BranchRepository,
+                        # SettingsRepository (назву наявної папки збережено)
+  state/                # AuthModel, ProfileModel, ParcelModel,
+                        # BranchModel, SettingsModel, OperationModel
+  screens/
+    auth/               # вхід, реєстрація, відновлення пароля
+    home/               # список, створення/редагування, деталі посилки
+    branches/           # список і деталі відділень
+    profile/            # профіль, редагування, зміна пароля
+    main_shell.dart     # спільна навігація трьох вкладок
+  main.dart             # Firebase, ін’єкція залежностей, провайдери
+```
+
+### Реалізовані сценарії
+
+- Firebase-реєстрація, вхід, вихід, відновлення та зміна пароля; індикатори
+  очікування й повідомлення про помилки керуються моделями Provider.
+- Дані профілю оновлюються у всіх вкладках після редагування.
+- Посилки можна створювати, переглядати, редагувати й видаляти з підтвердженням.
+  Трек-номер перевіряється: 8–20 латинських літер або цифр, без дублікатів для
+  того самого перевізника. Це загальна перевірка навчальної форми, а не
+  підтвердження існування ТТН у перевізника.
+- Пошук за назвою/ТТН, фільтри за статусом, обчислювані лічильники та
+  сортування за датою або назвою. Список використовує `CustomScrollView` і
+  `SliverList.builder`.
+- Довідник відділень із пошуком, фільтром перевізника, `ListView.builder`
+  та сторінкою деталей. Адреси й години — навчальні приклади.
+- Темна тема застосовується до всіх екранів. `SettingsRepository` зберігає
+  булеве значення `dark_theme` у SharedPreferences; `SettingsModel` відновлює
+  його до побудови інтерфейсу. Firebase сам керує збереженням сеансу авторизації.
+
+Посилки зберігаються **лише в пам’яті поточного сеансу**. Після перезапуску
+або виходу з акаунта список знову містить демонстраційні дані. Зміна користувача
+пересоздає навігацію та моделі списків, тому дані попереднього сеансу не
+залишаються на екранах. Серверне відстеження, карта, сканер і системне
+поширення не реалізовані — за методичкою ці інтеграції необов’язкові.
+
+### Приклад роботи зі станом
+
+Створення моделей у `main.dart`:
+
+```dart
+ChangeNotifierProvider(
+  create: (_) => ParcelModel(ParcelRepository())..load(),
+)
+```
+
+Підписка екрана та передавання дії:
+
+```dart
+final model = context.watch<ParcelModel>();
+final parcels = model.visible;
+// Віджет перебудовується після notifyListeners().
+context.read<ParcelModel>().setFilter(ParcelStatus.arrived);
+```
+
+Локальне збереження налаштування:
+
+```dart
+await context.read<SettingsModel>().setDark(true);
+// SettingsRepository: await preferences.setBool('dark_theme', value);
+```
+
+### Перевірка
+
+```sh
+flutter pub get
+flutter analyze
+flutter test
+flutter devices
+flutter run -d <android-device-id>
+flutter build apk --debug
+```
+
+Автоматичні тести використовують підмінний репозиторій авторизації, тому
+не створюють реальних облікових записів і не надсилають листів. Вони перевіряють
+стан операцій, обробку помилок, CRUD, пошук і фільтри, переходи після
+реєстрації/виходу, оновлення профілю, відділення та збереження теми.
+Роботу з реальним Firebase слід додатково перевірити на Android-пристрої
+або емуляторі. Готовий debug APK: `build/app/outputs/flutter-apk/app-debug.apk`.
+
+### Матеріали для звіту
+
+1. Титульний аркуш, тема, мета та постановка завдання з методички.
+2. Скриншоти вкладок «Посилки», «Відділення», «Профіль».
+3. Скриншоти створення, перегляду та редагування посилки; деталей відділення;
+   редагування профілю. Показати приклад пошуку або фільтрації та темну тему.
+4. Для п. 2.1 завдання: код `screens/branches/branches_screen.dart`
+   (`ListView.builder`) або `screens/home/home_screen.dart` (`SliverList.builder`).
+5. Для п. 2.2: код деталей відділення або форми створення/редагування посилки.
+6. Для п. 3: класи з `state/`, підключення `ChangeNotifierProvider` у `main.dart`
+   і використання `context.watch/read` у віджетах.
+7. Для п. 4: `repositores/settings_repository.dart`, `state/settings_model.dart`,
+   перемикач у профілі та `themeMode` у `main.dart`.
+8. Скриншот дерева `lib/` із розгорнутими папками та висновки.
+
+Оформлення за методичкою: A4, книжкова орієнтація, поля 2 см; основний текст
+14 пт, міжрядковий інтервал 1,25, абзацний відступ 1 см, інтервали перед і після
+абзацу 0, вирівнювання по ширині. Заголовки — жирні та центровані; номер на
+титульній сторінці не відображається.

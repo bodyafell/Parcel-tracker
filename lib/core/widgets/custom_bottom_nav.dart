@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../constants/app_colors.dart';
 
 class CustomBottomNav extends StatelessWidget {
@@ -22,7 +23,7 @@ class CustomBottomNav extends StatelessWidget {
         borderRadius: BorderRadius.circular(36),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.18),
+            color: Colors.black.withValues(alpha: 0.18),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -31,15 +32,27 @@ class CustomBottomNav extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildItem(index: 0, icon: Icons.inventory_2_outlined, label: 'Посилки'),
-          _buildItem(index: 1, icon: Icons.location_on_outlined, label: 'Відділення'),
+          _buildItem(
+            index: 0,
+            icon: Icons.inventory_2_outlined,
+            label: 'Посилки',
+          ),
+          _buildItem(
+            index: 1,
+            icon: Icons.location_on_outlined,
+            label: 'Відділення',
+          ),
           _buildItem(index: 2, icon: Icons.person_outline, label: 'Профіль'),
         ],
       ),
     );
   }
 
-  Widget _buildItem({required int index, required IconData icon, required String label}) {
+  Widget _buildItem({
+    required int index,
+    required IconData icon,
+    required String label,
+  }) {
     final bool isSelected = currentIndex == index;
     final Color itemColor = isSelected ? AppColors.primaryLime : Colors.white70;
 

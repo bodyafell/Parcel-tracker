@@ -1,23 +1,40 @@
-import 'package:flutter/material.dart';
+enum Carrier {
+  novaPoshta('Нова Пошта', 'NP'),
+  ukrposhta('Укрпошта', 'UP'),
+  meest('Meest Пошта', 'MEEST');
+
+  const Carrier(this.label, this.logoCode);
+  final String label;
+  final String logoCode;
+}
+
+enum ParcelStatus {
+  inTransit('В дорозі'),
+  arrived('Готово до видачі'),
+  delivered('Доставлено');
+
+  const ParcelStatus(this.label);
+  final String label;
+}
 
 class Parcel {
-  final String title;
-  final String trackingNumber;
-  final String carrier;
-  final String statusText;
-  final Color statusBg;
-  final Color statusTextColor;
-  final String dateText;
-  final String logoCode; // 'NP', 'UP', 'MEEST'
-
   const Parcel({
+    required this.id,
     required this.title,
     required this.trackingNumber,
     required this.carrier,
-    required this.statusText,
-    required this.statusBg,
-    required this.statusTextColor,
-    required this.dateText,
-    required this.logoCode,
+    required this.status,
+    required this.createdAt,
+    this.destination = '',
   });
+  final String id;
+  final String title;
+  final String trackingNumber;
+  final Carrier carrier;
+  final ParcelStatus status;
+  final DateTime createdAt;
+  final String destination;
+  String get dateText =>
+      '${createdAt.day.toString().padLeft(2, '0')}.'
+      '${createdAt.month.toString().padLeft(2, '0')}.${createdAt.year}';
 }

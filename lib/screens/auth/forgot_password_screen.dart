@@ -1,61 +1,134 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import '../../core/constants/app_colors.dart';
+import 'package:provider/provider.dart';
+
 import '../../core/widgets/custom_text_field.dart';
 import '../../core/widgets/primary_button.dart';
+import '../../state/auth_model.dart';
 
-class ForgotPasswordScreen extends StatelessWidget {
+class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
+  @override
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+}
+
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  Timer? _timer;
+  bool _emailSent = false;
+  int _seconds = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = context.read<AuthModel>();
+    _emailSent = auth.hasSentResetEmail;
+    _startCooldown(auth.resetCooldown);
+  }
+
+  void _startCooldown(Duration remaining) {
+    _timer?.cancel();
+    _seconds = (remaining.inMilliseconds / 1000).ceil();
+    if (_seconds <= 0) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _seconds--;
+        if (_seconds <= 0) {
+          _seconds = 0;
+          timer.cancel();
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_seconds > 0 || !_formKey.currentState!.validate()) return;
+    final auth = context.read<AuthModel>();
+    final success = await auth.resetPassword(_email.text);
+    if (!mounted) return;
+    if (success) {
+      setState(() {
+        _emailSent = true;
+        _startCooldown(auth.resetCooldown);
+      });
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Лист для відновлення надіслано.'
+              : (auth.error ?? 'Спробуйте ще раз.'),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthModel>();
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+      appBar: AppBar(title: const Text('Відновлення пароля')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Form(
+          key: _formKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Відновлення пароля',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.textMain),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Перевірте свою електронну пошту',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 14),
-              ),
-              const SizedBox(height: 28),
-              const CustomTextField(
-                label: 'Email',
-                initialValue: 'bohdanfel@gmail.com',
-                prefixIcon: Icons.mail_outline,
-              ),
-              const SizedBox(height: 16),
-              const CustomTextField(
-                label: 'Код відновлення',
-                initialValue: '567946',
-                prefixIcon: Icons.lock_outline,
-              ),
-              const Spacer(),
-              PrimaryButton(
-                text: 'Скинути пароль',
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Пароль успішно відновлено')),
-                  );
-                  Navigator.pop(context);
-                },
+                'Введіть адресу, щоб отримати лист для скидання пароля. '
+                'Після зміни пароля поверніться сюди та увійдіть.',
               ),
               const SizedBox(height: 24),
+              CustomTextField(
+                label: 'Email',
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                prefixIcon: Icons.mail_outline,
+                autofillHints: const [AutofillHints.email],
+                validator: (v) =>
+                    RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                        .hasMatch(v?.trim() ?? '')
+                    ? null
+                    : 'Введіть коректну електронну адресу.',
+              ),
+              const SizedBox(height: 24),
+              PrimaryButton(
+                text: _seconds > 0
+                    ? 'Повторно надіслати через $_seconds с'
+                    : _emailSent
+                    ? 'Надіслати лист повторно'
+                    : 'Надіслати лист',
+                isLoading: auth.isBusy,
+                onPressed: auth.isBusy || _seconds > 0 ? null : _send,
+              ),
+              if (_emailSent) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Перевірте пошту та змініть пароль за посиланням у листі.',
+                ),
+              ],
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(
+                  _emailSent
+                      ? 'Я вже змінив пароль — увійти'
+                      : 'Повернутися до входу',
+                ),
+              ),
             ],
           ),
         ),

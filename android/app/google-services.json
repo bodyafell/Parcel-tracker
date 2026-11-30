@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "592082258528",
+    "project_id": "deposylka",
+    "storage_bucket": "deposylka.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:592082258528:android:719b3d29abc32ef22dd105",
+        "android_client_info": {
+          "package_name": "com.example.flutter_application_1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDP3fY2bZY2MxqQuJupHQdJqgxA0yoiCTM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
