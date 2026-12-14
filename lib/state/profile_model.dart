@@ -9,9 +9,8 @@ import '../repositores/profile_photo_repository.dart';
 import 'operation_model.dart';
 
 class ProfileModel extends OperationModel {
-  ProfileModel(this._repository, {ProfilePhotoRepository? photoRepository})
-    : _photoRepository = photoRepository,
-      user = _repository.currentUser {
+  ProfileModel(this._repository, {this._photoRepository})
+    : user = _repository.currentUser {
     if (user != null && _photoRepository != null) {
       unawaited(_loadPhoto(user));
     }

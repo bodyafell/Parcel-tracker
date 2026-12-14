@@ -240,8 +240,9 @@ class _AddParcelSheetState extends State<AddParcelSheet> {
     }
     for (final branch in branches) {
       if (branch.selectionLabel == widget.parcel?.destination ||
-          '${branch.city}, ${branch.name}' == widget.parcel?.destination)
+          '${branch.city}, ${branch.name}' == widget.parcel?.destination) {
         return branch;
+      }
     }
     return branches.isEmpty ? null : branches.first;
   }
