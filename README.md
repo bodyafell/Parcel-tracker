@@ -1,5 +1,15 @@
 # ДеПосилка
 
+## Середовища
+
+Проєкт підтримує Android flavors `dev` та `prod` і передавання параметрів
+через `--dart-define`.
+
+```sh
+flutter run --flavor dev --dart-define=APP_ENV=development --dart-define=ENABLE_LOGGING=true
+flutter run --flavor prod --dart-define=APP_ENV=production --dart-define=ENABLE_LOGGING=false
+```
+
 ## Firebase
 
 Основна платформа застосунку — Android. Firebase-проєкт: `deposylka`.
