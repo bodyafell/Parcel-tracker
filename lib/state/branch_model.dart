@@ -20,6 +20,10 @@ class BranchModel extends OperationModel {
         .toList();
   }
 
+  List<Branch> get all => List.unmodifiable(_items);
+  List<Branch> forCarrier(Carrier value) =>
+      _items.where((branch) => branch.carrier == value).toList();
+
   void setQuery(String value) {
     query = value;
     changed();
@@ -31,6 +35,11 @@ class BranchModel extends OperationModel {
   }
 
   Future<bool> load() => execute(() async {
+    _items = await _repository.load();
+  });
+
+  Future<bool> add(Branch branch) => execute(() async {
+    await _repository.add(branch);
     _items = await _repository.load();
   });
 }

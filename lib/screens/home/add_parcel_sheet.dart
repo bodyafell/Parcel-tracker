@@ -3,7 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../core/widgets/custom_text_field.dart';
 import '../../core/widgets/primary_button.dart';
+import '../../models/branch.dart';
 import '../../models/parcel.dart';
+import '../../screens/branches/branch_form_dialog.dart';
+import '../../state/branch_model.dart';
 import '../../state/parcel_model.dart';
 
 Future<void> showParcelForm(BuildContext context, {Parcel? parcel}) async {
@@ -18,6 +21,7 @@ Future<void> showParcelForm(BuildContext context, {Parcel? parcel}) async {
 class AddParcelSheet extends StatefulWidget {
   const AddParcelSheet({super.key, this.parcel});
   final Parcel? parcel;
+
   @override
   State<AddParcelSheet> createState() => _AddParcelSheetState();
 }
@@ -26,16 +30,15 @@ class _AddParcelSheetState extends State<AddParcelSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _title;
   late final TextEditingController _tracking;
-  late final TextEditingController _destination;
   late Carrier _carrier;
   late ParcelStatus _status;
+  Branch? _selectedBranch;
 
   @override
   void initState() {
     super.initState();
     _title = TextEditingController(text: widget.parcel?.title);
     _tracking = TextEditingController(text: widget.parcel?.trackingNumber);
-    _destination = TextEditingController(text: widget.parcel?.destination);
     _carrier = widget.parcel?.carrier ?? Carrier.novaPoshta;
     _status = widget.parcel?.status ?? ParcelStatus.inTransit;
   }
@@ -44,11 +47,13 @@ class _AddParcelSheetState extends State<AddParcelSheet> {
   void dispose() {
     _title.dispose();
     _tracking.dispose();
-    _destination.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
+    _selectedBranch ??= _existingBranch(
+      context.read<BranchModel>().forCarrier(_carrier),
+    );
     if (!_formKey.currentState!.validate()) return;
     final model = context.read<ParcelModel>();
     final success = await model.save(
@@ -57,7 +62,7 @@ class _AddParcelSheetState extends State<AddParcelSheet> {
       trackingNumber: _tracking.text,
       carrier: _carrier,
       status: _status,
-      destination: _destination.text,
+      destination: _selectedBranch!.selectionLabel,
     );
     if (!mounted) return;
     if (success) {
@@ -74,22 +79,38 @@ class _AddParcelSheetState extends State<AddParcelSheet> {
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(model.error ?? 'Спробуйте ще раз.')),
+        SnackBar(
+          content: Text(model.error ?? 'Не вдалося зберегти відправлення.'),
+        ),
       );
     }
+  }
+
+  Future<void> _addBranch() async {
+    final branch = await showBranchFormDialog(
+      context,
+      initialCarrier: _carrier,
+    );
+    if (branch != null && mounted) setState(() => _selectedBranch = branch);
   }
 
   @override
   Widget build(BuildContext context) {
     final model = context.watch<ParcelModel>();
+    final branchesModel = context.watch<BranchModel>();
+    final branches = branchesModel.forCarrier(_carrier);
+    final selected = _existingBranch(branches);
+
     return PopScope(
-      canPop: !model.isBusy,
+      canPop: !model.isBusy && !branchesModel.isBusy,
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           24,
           16,
           24,
-          24 + MediaQuery.viewInsetsOf(context).bottom,
+          24 +
+              MediaQuery.viewInsetsOf(context).bottom +
+              MediaQuery.viewPaddingOf(context).bottom,
         ),
         child: Form(
           key: _formKey,
@@ -108,7 +129,6 @@ class _AddParcelSheetState extends State<AddParcelSheet> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Закрити',
                     onPressed: model.isBusy
                         ? null
                         : () => Navigator.pop(context),
@@ -128,7 +148,7 @@ class _AddParcelSheetState extends State<AddParcelSheet> {
               ),
               const SizedBox(height: 16),
               CustomTextField(
-                label: 'Користувацька назва',
+                label: 'Назва відправлення',
                 controller: _title,
                 validator: (value) =>
                     (value?.trim().isEmpty ?? true) ? 'Введіть назву.' : null,
@@ -144,7 +164,10 @@ class _AddParcelSheetState extends State<AddParcelSheet> {
                     .toList(),
                 onChanged: model.isBusy
                     ? null
-                    : (value) => setState(() => _carrier = value!),
+                    : (value) => setState(() {
+                        _carrier = value!;
+                        _selectedBranch = null;
+                      }),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<ParcelStatus>(
@@ -160,11 +183,41 @@ class _AddParcelSheetState extends State<AddParcelSheet> {
                     : (value) => setState(() => _status = value!),
               ),
               const SizedBox(height: 16),
-              CustomTextField(
-                label: 'Адреса або відділення',
-                controller: _destination,
+              DropdownButtonFormField<Branch>(
+                key: ValueKey('branch_${_carrier.name}_${branches.length}'),
+                isExpanded: true,
+                initialValue: selected,
+                decoration: const InputDecoration(
+                  labelText: 'Відділення отримання',
+                ),
+                items: branches
+                    .map(
+                      (branch) => DropdownMenuItem(
+                        value: branch,
+                        child: Text(
+                          '${branch.name} — ${branch.address}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
+                    .toList(),
+                validator: (branch) =>
+                    branch == null ? 'Додайте або виберіть відділення' : null,
+                onChanged: model.isBusy
+                    ? null
+                    : (value) => setState(() => _selectedBranch = value),
               ),
-              const SizedBox(height: 24),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: model.isBusy || branchesModel.isBusy
+                      ? null
+                      : _addBranch,
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                  label: const Text('Додати відділення'),
+                ),
+              ),
+              const SizedBox(height: 16),
               PrimaryButton(
                 text: 'Зберегти відправлення',
                 isLoading: model.isBusy,
@@ -175,5 +228,21 @@ class _AddParcelSheetState extends State<AddParcelSheet> {
         ),
       ),
     );
+  }
+
+  Branch? _existingBranch(List<Branch> branches) {
+    if (_selectedBranch != null) {
+      for (final branch in branches) {
+        if (branch.selectionLabel == _selectedBranch!.selectionLabel) {
+          return branch;
+        }
+      }
+    }
+    for (final branch in branches) {
+      if (branch.selectionLabel == widget.parcel?.destination ||
+          '${branch.city}, ${branch.name}' == widget.parcel?.destination)
+        return branch;
+    }
+    return branches.isEmpty ? null : branches.first;
   }
 }

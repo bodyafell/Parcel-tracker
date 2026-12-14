@@ -5,15 +5,28 @@ import '../../core/widgets/carrier_logo.dart';
 import '../../models/branch.dart';
 import '../../models/parcel.dart';
 import '../../state/branch_model.dart';
+import 'branch_form_dialog.dart';
 
 class BranchesScreen extends StatelessWidget {
   const BranchesScreen({super.key});
+
   @override
   Widget build(BuildContext context) {
     final model = context.watch<BranchModel>();
     final branches = model.visible;
     return Scaffold(
-      appBar: AppBar(title: const Text('Відділення')),
+      appBar: AppBar(
+        title: const Text('Відділення'),
+        actions: [
+          IconButton(
+            tooltip: 'Додати відділення',
+            onPressed: model.isBusy
+                ? null
+                : () => showBranchFormDialog(context),
+            icon: const Icon(Icons.add_location_alt_outlined),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(
@@ -21,7 +34,7 @@ class BranchesScreen extends StatelessWidget {
             child: Column(
               children: [
                 const Text(
-                  'Навчальні приклади. Адреси та графік перевіряйте у перевізника.',
+                  'Початкові адреси є навчальними прикладами. Перевіряйте адресу та графік у перевізника.',
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -96,6 +109,7 @@ class BranchesScreen extends StatelessWidget {
 class BranchDetailsScreen extends StatelessWidget {
   const BranchDetailsScreen({super.key, required this.branch});
   final Branch branch;
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(branch.name)),

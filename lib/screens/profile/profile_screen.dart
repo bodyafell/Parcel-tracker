@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/widgets/custom_text_field.dart';
@@ -65,12 +68,11 @@ class ProfileScreen extends StatelessWidget {
               ),
               child: CircleAvatar(
                 radius: 48,
-                foregroundImage: profile.user?.photoURL == null
-                    ? null
-                    : NetworkImage(profile.user!.photoURL!),
-                onForegroundImageError: profile.user?.photoURL == null
-                    ? null
-                    : (_, _) {},
+                foregroundImage: profile.photoBytes != null
+                    ? MemoryImage(profile.photoBytes!)
+                    : (profile.user?.photoURL == null
+                          ? null
+                          : NetworkImage(profile.user!.photoURL!)),
                 child: Text(
                   profile.initials,
                   style: const TextStyle(fontSize: 30),
@@ -171,34 +173,39 @@ class _EditProfileDialog extends StatefulWidget {
 }
 
 class _EditProfileDialogState extends State<_EditProfileDialog> {
-  static const _photos = [
-    'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=256&h=256&fit=crop&crop=faces',
-    'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=256&h=256&fit=crop&crop=faces',
-    'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256&h=256&fit=crop&crop=faces',
-  ];
   final _form = GlobalKey<FormState>();
   late final TextEditingController _name;
-  late final TextEditingController _photo;
+  XFile? _pickedPhoto;
+
   @override
   void initState() {
     super.initState();
-    final profile = context.read<ProfileModel>();
-    _name = TextEditingController(text: profile.displayName);
-    _photo = TextEditingController(text: profile.user?.photoURL);
+    _name = TextEditingController(
+      text: context.read<ProfileModel>().displayName,
+    );
   }
 
   @override
   void dispose() {
     _name.dispose();
-    _photo.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    final photo = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+      maxWidth: 256,
+      maxHeight: 256,
+    );
+    if (photo != null && mounted) setState(() => _pickedPhoto = photo);
   }
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    final success = await context.read<ProfileModel>().update(
+    final success = await context.read<ProfileModel>().updateWithPhoto(
       name: _name.text,
-      photoUrl: _photo.text,
+      photo: _pickedPhoto,
     );
     if (success && mounted) Navigator.pop(context);
   }
@@ -217,55 +224,43 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AbsorbPointer(
-                  absorbing: profile.isBusy,
-                  child: Column(
-                    children: [
-                      CustomTextField(
-                        label: "Ім'я та прізвище",
-                        controller: _name,
-                        validator: (v) => (v?.trim().isEmpty ?? true)
-                            ? 'Введіть ім’я.'
-                            : null,
-                      ),
-                      const SizedBox(height: 16),
-                      CustomTextField(
-                        label: 'Посилання на фото (необов’язково)',
-                        controller: _photo,
-                        keyboardType: TextInputType.url,
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) return null;
-                          final uri = Uri.tryParse(v.trim());
-                          return uri?.scheme == 'https' &&
-                                  (uri?.host.isNotEmpty ?? false)
-                              ? null
-                              : 'Вкажіть HTTPS-посилання.';
-                        },
-                      ),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          ...List.generate(
-                            _photos.length,
-                            (i) => ActionChip(
-                              label: Text('Фото ${i + 1}'),
-                              onPressed: () => _photo.text = _photos[i],
-                            ),
-                          ),
-                          ActionChip(
-                            label: const Text('Без фото'),
-                            onPressed: () => _photo.clear(),
-                          ),
-                        ],
-                      ),
-                    ],
+                CircleAvatar(
+                  radius: 36,
+                  backgroundImage: _pickedPhoto != null
+                      ? FileImage(File(_pickedPhoto!.path))
+                      : (profile.photoBytes != null
+                            ? MemoryImage(profile.photoBytes!)
+                            : (profile.user?.photoURL == null
+                                  ? null
+                                  : NetworkImage(profile.user!.photoURL!))),
+                  child:
+                      _pickedPhoto == null &&
+                          profile.photoBytes == null &&
+                          profile.user?.photoURL == null
+                      ? Text(profile.initials)
+                      : null,
+                ),
+                TextButton.icon(
+                  onPressed: profile.isBusy ? null : _pickPhoto,
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(
+                    _pickedPhoto == null ? 'Вибрати фото' : 'Змінити фото',
                   ),
                 ),
+                CustomTextField(
+                  label: "Ім'я та прізвище",
+                  controller: _name,
+                  validator: (value) =>
+                      value?.trim().isNotEmpty == true ? null : "Введіть ім'я.",
+                ),
                 if (profile.error != null)
-                  Text(
-                    profile.error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      profile.error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
                 if (profile.isBusy) const LinearProgressIndicator(),
@@ -278,7 +273,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             onPressed: profile.isBusy ? null : () => Navigator.pop(context),
             child: const Text('Скасувати'),
           ),
-          TextButton(
+          FilledButton(
             onPressed: profile.isBusy ? null : _save,
             child: const Text('Зберегти'),
           ),

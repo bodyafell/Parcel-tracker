@@ -89,21 +89,25 @@ class ParcelModel extends OperationModel {
     if (id != null && original == null) {
       throw const ValidationException('Відправлення більше не існує.');
     }
-    await _repository.save(
-      Parcel(
-        id: id ?? '${DateTime.now().microsecondsSinceEpoch}-${_sequence++}',
-        title: title.trim(),
-        trackingNumber: tracking,
-        carrier: carrier,
-        status: status,
-        destination: destination.trim(),
-        createdAt: original?.createdAt ?? DateTime.now(),
-      ),
+    final parcel = Parcel(
+      id: id ?? '${DateTime.now().microsecondsSinceEpoch}-${_sequence++}',
+      title: title.trim(),
+      trackingNumber: tracking,
+      carrier: carrier,
+      status: status,
+      destination: destination.trim(),
+      createdAt: original?.createdAt ?? DateTime.now(),
     );
-    _items = await _repository.load();
+    await _repository.save(parcel);
+    final index = _items.indexWhere((item) => item.id == parcel.id);
+    if (index < 0) {
+      _items = [..._items, parcel];
+    } else {
+      _items = [..._items]..[index] = parcel;
+    }
   });
   Future<bool> delete(String id) => execute(() async {
     await _repository.delete(id);
-    _items = await _repository.load();
+    _items = _items.where((item) => item.id != id).toList();
   });
 }

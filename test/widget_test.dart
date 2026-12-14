@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_application_1/main.dart';
+import 'package:flutter_application_1/repositores/parcel_repository.dart';
+import 'package:flutter_application_1/repositores/branch_repository.dart';
 import 'package:flutter_application_1/repositores/settings_repository.dart';
 import 'package:flutter_application_1/screens/home/add_parcel_sheet.dart';
 
@@ -22,7 +24,12 @@ Future<void> startApp(
   SharedPreferences.setMockInitialValues({'dark_theme': dark});
   final settings = SettingsRepository(await SharedPreferences.getInstance());
   await tester.pumpWidget(
-    DePosylkaApp(authRepository: repository, settingsRepository: settings),
+    DePosylkaApp(
+      authRepository: repository,
+      settingsRepository: settings,
+      parcelRepositoryFactory: (_) => ParcelRepository(),
+      branchRepositoryFactory: (_) => BranchRepository(),
+    ),
   );
   await tester.pumpAndSettle();
 }

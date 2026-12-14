@@ -78,7 +78,7 @@ class ParcelDetailsScreen extends StatelessWidget {
                           ],
                         ),
                         const Divider(height: 32),
-                        const Text('ПОТОЧНИЙ СТАТУС'),
+                        const Text('Поточний статус'),
                         const SizedBox(height: 8),
                         Text(
                           parcel.status.label,
