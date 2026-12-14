@@ -50,11 +50,19 @@ jobs:
           --dart-define=APP_ENV=development
           --dart-define=ENABLE_LOGGING=true
 
-      - name: Save APK artifact
+      - name: Build production APK
+        run: >
+          flutter build apk --debug --flavor prod
+          --dart-define=APP_ENV=production
+          --dart-define=ENABLE_LOGGING=false
+
+      - name: Save APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: deposylka-dev-apk
-          path: build/app/outputs/flutter-apk/app-dev-debug.apk
+          name: deposylka-apks
+          path: |
+            build/app/outputs/flutter-apk/app-dev-debug.apk
+            build/app/outputs/flutter-apk/app-prod-debug.apk
           if-no-files-found: error
           retention-days: 14
 
